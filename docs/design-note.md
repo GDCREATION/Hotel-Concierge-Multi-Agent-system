@@ -2,23 +2,21 @@
 
 ## Why two specialists
 
-One agent with every tool would still answer the guest, but it would also be the only place that can touch bookings and the kitchen. That makes the allow-list requirement decorative: the same model that talks to the guest would be holding `place_room_order` and `get_my_booking` at once. Splitting the work gives each specialist a tool list it cannot widen, and it gives the orchestrator a single place to remember the chat.
+One agent with every tool would be able to still answer the guest, but it would touch bookings and the kitchen services together and might increase complexity in future as well as hallucinations. Splitting the work gives each specialist a tool list it cannot widen, and it gives the orchestrator a single place to remember the chat.
 
-The guest only talks to the graph in `agents/orchestrator.py`. Delegation is the tool node there: `call_booking_specialist` and `call_kitchen_specialist` call `run_specialist`. The scripted model decides which of those to emit in `agents/policy.py`; a live model does the same choice with `ORCHESTRATOR_PROMPT` and those two schemas. Specialists never receive the message list. They get one instruction string built by `instruction_for`, which is why a follow-up such as "and what's on the menu?" still works: the orchestrator copies the earlier turn into that brief.
-
-One agent would have been enough for a toy chatbot. It would not have been enough for this assignment, because the assignment grades the boundary: who may call which tool, and who is allowed to remember the conversation.
+The guest only talks to the `agents/orchestrator.py`. Delegation is the tool node there: `call_booking_specialist` and `call_kitchen_specialist` call `run_specialist`.
 
 ## Approval and tool access in code
 
-The system prompt asks the model to be careful. That is not the control. Three checks sit in front of any write.
+The system prompt asks the model to be careful but that can still run into false scenarios . Three checks sit in front of any write.
 
-Tool access: `visible_tools` keeps the intersection of the MCP catalog and `config/safety.yaml`. `run_gated_or_direct` refuses a name that is not on that agent's list, which is what `tests/test_scope_and_safety.py` locks in. Commit functions are not MCP tools at all.
+Tool access: `visible_tools` keeps the intersection of the MCP catalog and `config/safety.yaml`. `run_gated_or_direct` refuses a name that is not on that agent's lists.
 
-Approval: `request_check_in_or_out` and `place_room_order` only store a proposal. `interrupt()` in `safety/approval.py` pauses the orchestrator, because the specialist runs inside the orchestrator tool node and the graph has a checkpointer. Resume is `Command(resume={"approved": ...})` from `Session.ask`. Only an approval calls `grant_approval`, and `booking_service.commit` / `kitchen_service.commit` return `approval_missing` without that token. The node restarts after a pause, so the preview must not write; otherwise the replay would double-apply.
+Approval: `request_check_in_or_out` and `place_room_order` only store a proposal. `interrupt()` in `safety/approval.py` pauses the orchestrator and creates a checkpoint. Resume is `Command(resume={"approved": ...})` from `Session.ask`.
 
-Identity: `Session.ask` writes `guest_id` and `room` from the app on every turn. Tool schemas have neither field. `strip_identity` drops them if a model adds them anyway. `scope.other_rooms` blocks a named room that is not the bound one before a tool runs, which is the room 204 case.
+Identity: `Session.ask` writes `guest_id` and `room` from the app on every turn. `strip_identity` drops them if a model adds them anyway. `scope.other_rooms` blocks a named room that is not the bound one before a tool runs, which is the room 204 case.
 
-Limits use the same idea. The orchestrator counts in graph state. Each specialist has a `CallLimiter`. Either one stops with a `Stopped:` message instead of another model call.
+Limits use the same idea. The orchestrator counts in graph state. Each specialist has a `CallLimiter`.
 
 ## How the hard cases were tested
 

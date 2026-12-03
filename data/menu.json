@@ -6,14 +6,14 @@
     "allergens": [
       "gluten"
     ],
-    "stock": 11
+    "stock": 10
   },
   {
     "id": "m-coffee",
     "name": "Coffee",
     "price": 80,
     "allergens": [],
-    "stock": 29
+    "stock": 28
   },
   {
     "id": "m-chikki",

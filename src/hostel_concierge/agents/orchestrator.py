@@ -115,7 +115,7 @@ def build_app(orchestrator_model=None, limit_overrides: dict | None = None):
             return "tools"
         return END
 
-    graph = StateGraph(GraphState)
+    graph = StateGraph[GraphState, None, GraphState, GraphState](GraphState)
     graph.add_node("orchestrator", call_model)
     graph.add_node("tools", run_tools)
     graph.add_edge(START, "orchestrator")

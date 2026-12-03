@@ -1,3 +1,14 @@
+# Video Links
+
+  # ShopNow Smart Incident Response Agent and Sunrise Hostel Concierge
+
+    https://drive.google.com/file/d/1qhS44t19TEXUHjyvLPKui5Zt8GBgnAGh/view?usp=share_link
+
+
+# ShopNow Smart Incident Response Agent deliverable
+
+[`ShopNow Smart Incident Response Agent.json`](./ShopNow%20Smart%20Incident%20Response%20Agent.json)
+
 # Sunrise Hostel Concierge
 
 A logged-in guest talks only to an orchestrator. The orchestrator delegates to a booking specialist and a kitchen specialist. Those specialists call tools on a local MCP server. Risky tools pause until the guest approves, and that pause is enforced in code.
@@ -98,15 +109,4 @@ Saved under `traces/` for room 305 at 08:30 on 24 Nov 2026.
 
 R5 asks for breakfast without naming a dish, so the kitchen reports hours and the menu instead of inventing an order. Checkout still waits for approval.
 
-## Story notes
-
-1. [Repo and Cursor workspace](docs/stories/01-scaffold.md)
-2. [Mock data and guest context](docs/stories/02-data-and-context.md)
-3. [MCP tools](docs/stories/03-mcp-tools.md)
-4. [Safety layer](docs/stories/04-safety-layer.md)
-5. [Booking specialist](docs/stories/05-booking-specialist.md)
-6. [Kitchen specialist](docs/stories/06-kitchen-specialist.md)
-7. [Orchestrator and CLI](docs/stories/07-orchestrator.md)
-8. [Traces, design note, demo](docs/stories/08-deliverables.md)
-
-The design note is [docs/design-note.md](docs/design-note.md). The 3–4 minute demo outline is [docs/demo-script.md](docs/demo-script.md).
+The design note is [docs/design-note.md](docs/design-note.md).

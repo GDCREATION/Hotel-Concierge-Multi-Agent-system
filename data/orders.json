@@ -34,5 +34,26 @@
     ],
     "total": 260,
     "status": "placed"
+  },
+  {
+    "id": "order_5ae427ff0e",
+    "guest_id": "g-305",
+    "room": "305",
+    "items": [
+      {
+        "id": "m-sandwich",
+        "name": "Veg Sandwich",
+        "price": 180,
+        "qty": 1
+      },
+      {
+        "id": "m-coffee",
+        "name": "Coffee",
+        "price": 80,
+        "qty": 1
+      }
+    ],
+    "total": 260,
+    "status": "placed"
   }
 ]
