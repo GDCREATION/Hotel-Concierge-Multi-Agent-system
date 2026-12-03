@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "id": "order_7648efedd3",
+    "guest_id": "g-305",
+    "room": "305",
+    "items": [
+      {
+        "id": "m-fruit",
+        "name": "Fruit Bowl",
+        "price": 160,
+        "qty": 1
+      }
+    ],
+    "total": 160,
+    "status": "placed"
+  },
+  {
+    "id": "order_b77042b06f",
+    "guest_id": "g-305",
+    "room": "305",
+    "items": [
+      {
+        "id": "m-sandwich",
+        "name": "Veg Sandwich",
+        "price": 180,
+        "qty": 1
+      },
+      {
+        "id": "m-coffee",
+        "name": "Coffee",
+        "price": 80,
+        "qty": 1
+      }
+    ],
+    "total": 260,
+    "status": "placed"
+  }
+]

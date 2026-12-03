@@ -72,6 +72,9 @@ def test_ask_until_interrupt_and_resume():
     snapshot = inspect_turn(paused)
     assert snapshot["status"] == "awaiting_approval"
     assert snapshot["pending"]["tool"] == "request_check_in_or_out"
+    assert snapshot["steps"]
+    kinds = {step["kind"] for step in snapshot["steps"]}
+    assert kinds & {"pending", "specialist", "tool"}
 
     finished = session.resume(True, prior_approvals=paused.approvals)
     assert finished.pending is False

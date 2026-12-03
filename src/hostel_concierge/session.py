@@ -57,16 +57,67 @@ def interrupt_values(result: dict) -> list[dict]:
     return values
 
 
+_SPECIALIST_CALLS = {
+    "call_booking_specialist": "Booking specialist",
+    "call_kitchen_specialist": "Kitchen specialist",
+}
+_AGENT_LABELS = {
+    "booking": "Booking specialist",
+    "kitchen": "Kitchen specialist",
+    "orchestrator": "Orchestrator",
+}
+
+
+def _short_summary(text: str, *, limit: int = 140) -> str:
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
+def _tool_summary(tool: str | None, status: str | None, fallback: str = "") -> str:
+    label = tool or "tool"
+    status = (status or "").lower()
+    if status in {"proposed", "awaiting_approval"}:
+        return f"{label} — proposal ready, waiting for approval"
+    if status == "completed":
+        return _short_summary(fallback) if fallback else f"{label} — completed"
+    if status == "blocked":
+        return _short_summary(fallback) if fallback else f"{label} — blocked"
+    if status == "rejected":
+        return f"{label} — rejected; nothing saved"
+    if status == "limit":
+        return _short_summary(fallback) if fallback else f"{label} — stopped by limit"
+    if fallback:
+        return _short_summary(fallback)
+    if status:
+        return f"{label} — {status}"
+    return label
+
+
 def inspect_turn(turn: TurnResult) -> dict:
     """Summarize specialists, tools, and any pending approval for the demo UI."""
     specialists: list[str] = []
     tools: list[str] = []
+    steps: list[dict] = []
+
     for message in turn.messages:
         if isinstance(message, AIMessage) and message.tool_calls:
             for call in message.tool_calls:
                 name = call.get("name") or ""
-                if name in {"call_booking_specialist", "call_kitchen_specialist"}:
+                if name in _SPECIALIST_CALLS:
                     specialists.append(name)
+                    label = _SPECIALIST_CALLS[name]
+                    steps.append(
+                        {
+                            "kind": "specialist",
+                            "agent": label,
+                            "tool": None,
+                            "summary": f"Delegated to {label.lower()}",
+                            "status": "called",
+                            "raw": {"name": name, "args": call.get("args") or {}},
+                        }
+                    )
                 elif name:
                     tools.append(name)
         if isinstance(message, ToolMessage):
@@ -74,20 +125,108 @@ def inspect_turn(turn: TurnResult) -> dict:
                 data = json.loads(message.content)
             except (TypeError, json.JSONDecodeError):
                 continue
-            for step in data.get("tool_trace") or []:
-                tool = step.get("tool")
-                status = step.get("status")
+            if not isinstance(data, dict):
+                continue
+
+            agent_key = str(data.get("specialist") or "")
+            agent_label = _AGENT_LABELS.get(agent_key, agent_key)
+            payload_status = str(data.get("status") or "")
+            payload_message = str(data.get("message") or "")
+            tool_trace = data.get("tool_trace") or []
+
+            if payload_status == "blocked" and not tool_trace:
+                steps.append(
+                    {
+                        "kind": "blocked",
+                        "agent": agent_label or "Orchestrator",
+                        "tool": None,
+                        "summary": _short_summary(payload_message) or "Blocked before tools ran",
+                        "status": "blocked",
+                        "raw": data,
+                    }
+                )
+            elif payload_status == "limit":
+                steps.append(
+                    {
+                        "kind": "limit",
+                        "agent": agent_label or "Orchestrator",
+                        "tool": None,
+                        "summary": _short_summary(payload_message) or "Stopped by call limit",
+                        "status": "limit",
+                        "raw": data,
+                    }
+                )
+
+            for entry in tool_trace:
+                if not isinstance(entry, dict):
+                    continue
+                tool = entry.get("tool")
+                status = entry.get("status")
                 if tool:
                     tools.append(f"{tool} ({status})" if status else str(tool))
-            for step in data.get("steps") or []:
-                if isinstance(step, str) and step not in tools:
-                    tools.append(step)
+                steps.append(
+                    {
+                        "kind": "tool",
+                        "agent": agent_label,
+                        "tool": tool,
+                        "summary": _tool_summary(
+                            tool,
+                            status,
+                            payload_message if len(tool_trace) == 1 else "",
+                        ),
+                        "status": status or "ok",
+                        "raw": entry,
+                    }
+                )
+            for entry in data.get("steps") or []:
+                if isinstance(entry, str) and entry not in tools:
+                    tools.append(entry)
+
     pending = turn.approvals[-1] if turn.pending and turn.approvals else None
+    if pending:
+        agent_key = str(pending.get("agent") or "")
+        steps.append(
+            {
+                "kind": "pending",
+                "agent": _AGENT_LABELS.get(agent_key, agent_key or "Specialist"),
+                "tool": pending.get("tool"),
+                "summary": "Waiting for approval — nothing saved yet",
+                "status": "awaiting_approval",
+                "raw": pending,
+            }
+        )
+
+    if not steps:
+        reply = turn.reply or ""
+        if reply.startswith("Stopped:"):
+            steps.append(
+                {
+                    "kind": "limit",
+                    "agent": "Orchestrator",
+                    "tool": None,
+                    "summary": _short_summary(reply),
+                    "status": "limit",
+                    "raw": {"reply": reply},
+                }
+            )
+        else:
+            steps.append(
+                {
+                    "kind": "orchestrator",
+                    "agent": "Orchestrator",
+                    "tool": None,
+                    "summary": "No specialists or tools used",
+                    "status": "completed",
+                    "raw": {"reply": reply} if reply else {},
+                }
+            )
+
     return {
         "specialists": specialists,
         "tools": tools,
         "pending": pending,
         "status": "awaiting_approval" if turn.pending else "completed",
+        "steps": steps,
     }
 
 
